@@ -133,8 +133,9 @@ F --> G[Target BcoreOS Runtime Environment]
 * 🟢 **Implemented**: Development completed; under maintenance.
 * 🟡 **In Development**: Partially implemented; ongoing development and improvements.
 * 🔴 **In Design**: Development planned; solutions under discussion.
+
 | Feature | Sub-feature / Capability | Implementation Status | Feature Description & Technical Details |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- |:--- |
 | **BcoreOS Packaging Scripts** | Package the running system                               | 🟡 Testing and improvement in progress | Convert the currently running Linux system into a deployable BcoreOS image (including the kernel, drivers, libraries, and applications). |
 |                               | Edit BcoreOS packages                                    | 🔴 Under design discussion             | Edit and modify existing BcoreOS packages to generate new packages. |
 | **Installation Scripts**      | Cloud Linux systems                                      | 🟢                                     | Install a custom-built BcoreOS system on cloud hosts running Linux via SSH. |
