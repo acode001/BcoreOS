@@ -158,9 +158,7 @@ F --> G[Target BcoreOS Runtime Environment]
 ---
 
 ## 💻 Supported Operating Systems <a id="supported-systems"></a>
-
 #### 💡 Status Legend
-
 *🟢 **Adaptation Complete**: Adaptation completed and moved into the maintenance phase.
 *🟡 **In Progress**: Adaptation and testing are ongoing.
 *🔴 **Planned**: Technical research and solution discussions are underway.
@@ -168,7 +166,7 @@ F --> G[Target BcoreOS Runtime Environment]
 | Operating System | OS Version | Adaptation Status | Kernel Version | Latest Compatible AOS Version |
 | :--- | :--- | :--- | :--- | :--- |
 | **Rocky Linux** | [Rocky 10.1](<https://dl.rockylinux.org/vault/rocky/10.1/isos/x86_64/Rocky-10.1-x86_64-dvd1.iso>) | 🟢 Adaptation Complete | 6.12.0-124.8.1 4070e7f10398bb2e4688ba1d9a877519 | [First release: 2026-08-21](<https://sourceforge.net/projects/bcoreos/files/AOS-img/rocky10.1_6.12.0-124.8.1_4070e7f10398bb2e4688ba1d9a877519/>) |
-|  | Rocky 10.2 | 🔴 Planned |  |  |
+|  | Rocky 10.2 | 🔴 Planned   | ||
 
 ---
 
@@ -224,7 +222,7 @@ Press 'n' to cancel (8s)
 
 > Refer to [Quick Start](#quick-start) to continue with the following steps.
 
-### ☁️ Use an Existing Cloud System as the Base System  <a id="generic-os-base"></a>
+### ☁️ Use an Existing Cloud System as the Base System  <a id="cloud-os-clone"></a>
 
 Run `md5sum /boot/vmlinuz-$(uname -r)` to check whether the installed system's kernel checksum is included in the Supported Operating Systems list. If it is not listed, please contact us for adaptation.
 
