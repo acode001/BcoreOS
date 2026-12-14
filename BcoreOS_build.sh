@@ -64,6 +64,7 @@ aosImg=""
 aosVersion="0.0"
 BcoreOSTag=""
 outputName=""
+BcoreOS_src="/"
 outputAOS=""
 outputBcoreOS=""
 get_command_path_to_var() {
@@ -84,7 +85,7 @@ REQUIRED_CMDS="dd gzip md5sum kill ln mkdir pwd sort tail tr wait wget"
 for cmd in $REQUIRED_CMDS; do
     local realPath=""
     get_command_path_to_var "$cmd" "realPath"
-    if [[ -z "$realPath" ]]; then
+    if [[ -z "$realPath" ]] && [ "$(type -t "$cmd" 2>/dev/null)" != "builtin" ]; then
         echo " [ERROR] Missing critical maintenance tool in PATH: $cmd"
         exit 1
     fi
@@ -115,6 +116,7 @@ ini_read() {
 load_config() {
     aosImg=$(ini_read "$aosDir/config" "config" "aosImg")
     BcoreOSTag=$(ini_read "$aosDir/config" "config" "BcoreOSTag")
+    BcoreOS_src=$(ini_read "$aosDir/config" "config" "BcoreOS_src")
     outputName=$(ini_read "$aosDir/config" "config" "outputName")
 }
 download_file() {
@@ -133,7 +135,16 @@ download_file() {
         urls[$i]="${urls[$i]}$rel_path"
     done
     # 打乱 URL 顺序，随机尝试
-    urls=($(printf "%s\n" "${urls[@]}" | shuf))
+    {
+        local i tmp size rand
+        size=${#urls[@]}
+        for ((i = size - 1; i > 0; i--)); do
+            rand=$((RANDOM % (i + 1)))
+            tmp=${urls[i]}
+            urls[i]=${urls[rand]}
+            urls[rand]=$tmp
+        done
+    }
     mkdir -p "${dest%/*}"
     if [ -e "$dest" ];then rm -f "$dest";fi
     for url in "${urls[@]}"; do
@@ -212,8 +223,16 @@ kernelPath_get(){
     done < /proc/cmdline
     boot_image="/${boot_image#*/}"
     kernel_path="$boot_image"
-    if [ ! -e "$kernel_path" ];then kernel_path="/boot$boot_image";fi
-    if [ ! -e "$kernel_path" ];then  echo "[ERROR] Failed to find kernel: $kernel_path. Please contact us at $support_url.";exit 1;fi
+    if [ ! -e "$kernel_path" ];then
+        if [ -e "/boot$boot_image" ];then
+            kernel_path="/boot$boot_image";
+        elif [ "$boot_image" = "/EFI/BOOT/kernel" ] && [ -e "/AOS/usr/bin/debug" ] && [ -e "/AOS/tmp/rootDisk/system/etc/id" ] && [ -e "/AOS/tmp/rootDisk/EFI/BOOT/kernel" ] && [ -e "/AOS/fs/project/data/BcoreOS/os/overlay" ];then
+            kernel_path="ksig-`/AOS/usr/bin/debug -ksig | grep -o -E -m 1 '[0-9a-fA-F]{32}'`";
+        elif [ "$boot_image" = "/EFI/BOOT/kernel" ] && [ -e "/usr/bin/debug" ] && [ -e "/tmp/rootDisk/system/etc/id" ] && [ -e "/tmp/rootDisk/EFI/BOOT/kernel" ] && [ -e "/fs/project/data/BcoreOS/os/overlay" ];then
+            kernel_path="ksig-`/usr/bin/debug -ksig | grep -o -E -m 1 '[0-9a-fA-F]{32}'`";
+        fi
+    fi
+    if [ ! -e "$kernel_path" ] && [[ ! "$kernel_path" =~ ^ksig-[0-9a-f]{32}$ ]];then echo "[ERROR] Failed to find kernel: $kernel_path. Please contact us at $support_url.";exit 1;fi
 }
 # 获取本地AOS镜像文件 
 get_imgs_from_local(){
@@ -246,21 +265,24 @@ get_imgs_from_local(){
 prepare_aos(){
     # 镜像:内核md5sum aos的md5sum 版本信息
     imgs=(
+        "4070e7f10398bb2e4688ba1d9a877519 B39B315F37DCD5FF48A408080F3382AD AOS-6.230.1526_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 B3208AACFABE2D5386608A495BF3337D AOS-6.229.5950_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 5608E45DD5F397D046C66859BD941D89 AOS-6.229.3953_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 ABDB63197DCEF58EAB9A866F8FC7B38C AOS-6.229.2065_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 171F42C8F694E749382BC19043DF9237 AOS-6.229.1924_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 7C6B84F28FE68DF4FB6EB5A7EF5E8D1F AOS-6.229.1872_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 9DF4099026F0792E2CCA1E8E396A2029 AOS-6.228.9594_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
+        "4070e7f10398bb2e4688ba1d9a877519 1A62878DFB6646E6E8FA038202729572 AOS-6.228.9487_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
         "4070e7f10398bb2e4688ba1d9a877519 E0FC36B0183A4CDC4DE26ED27578E51D AOS-6.226.2857_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 CFEF8BA2FC8819E8D80005C7CDDCB57B AOS-6.226.2857_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 113C5476533E6150AC014DA157D8F5F8 AOS-6.226.2219_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 4E862FE7E1466983CFA1B4E5A96972D8 AOS-6.226.1843_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 8783085AC56C3AFEBEB56960E0B85391 AOS-6.225.5241_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 B75CB99D494D516ED8CE2445EF2A1B2F AOS-6.225.2129_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 05A80117071F6B49DAEE65A2CA97C235 AOS-6.225.2004_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 10253DAC6B18BFD0FFFFB20DF07AEDDB AOS-6.225.1995_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 A29AF1C5EA6DBF0089AD93F74AE46037 AOS-6.225.1818_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 F98B3CCBE0383476609F820D27A206B2 AOS-6.224.2750_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
-        "4070e7f10398bb2e4688ba1d9a877519 07E7F630D8F5F1AAD5CBEF264DFD2607 AOS-6.224.1804_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
         "4070e7f10398bb2e4688ba1d9a877519 1F7A6F442210B6CC81E1D99C240AC8F8 AOS-6.223.3305_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
     )
-    kernel_md5sum=$(md5sum "$kernel_path")
-    kernel_md5sum="${kernel_md5sum%% *}" 
+    local kernel_md5sum="00112233445566778899aabbccddeeff"
+    if [ -e "$kernel_path" ];then
+        kernel_md5sum=$(md5sum "$kernel_path")
+        kernel_md5sum="${kernel_md5sum%% *}" 
+    elif [[ "$kernel_path" =~ ^ksig-[0-9a-f]{32}$ ]];then
+        kernel_md5sum="${kernel_path#ksig-}"
+    fi
     matches=()
     for img in "${imgs[@]}"; do
         first_md5="${img%% *}"
@@ -295,7 +317,7 @@ prepare_aos(){
             fi
         done
         for i in "${!options[@]}"; do
-            printf "%d) %s\n" $((i+1)) "${options[i]}"
+            printf "%2d) %s\n" $((i+1)) "${options[i]}"
         done
         default=1
         for i in "${!fileList[@]}"; do
@@ -356,9 +378,10 @@ prepare_aos(){
     else
         echo "No AOS version supports this kernel: $kernel_path. Please contact us at $support_url."
         echo "Supported AOS versions are:"
-        for m in "${imgs[@]}"; do
+        for i in "${!imgs[@]}"; do
+            m="${imgs[i]}"
             third="${m#* * }"
-            echo "  $third"
+            printf "%2d) %s\n" $((i+1)) "$third"
         done
         exit 1
     fi
@@ -380,15 +403,34 @@ set_BcoreOSTag(){
         echo -e "\n[BcoreOS Warning] Tag cannot be empty. Reverting to default: $BcoreOSTag"
     fi
 }
+# 设置BcoreOS源
+set_BcoreOS_src(){
+    if [ -z "$BcoreOS_src" ]; then
+        BcoreOS_src="/"
+    fi
+    while true; do
+        read -e -i "$BcoreOS_src" -p "BcoreOS src dir: " choice
+        choice="${choice/#\~/$HOME}"
+        if [[ -n "$choice" && -d "$choice" ]]; then
+            BcoreOS_src="$choice"
+            break
+        else
+            echo -e "${RED}[Error] Directory does not exist or is not a valid directory. Please try again.${NC}" >&2
+        fi
+    done
+}
 get_output_name(){
     local distro="unknown"
     local version=""
     local line=""
-
+    local baseDir="${BcoreOS_src%/}"
+    if [ -z "$baseDir" ] && [ -d "/fs/project/data/BcoreOS/os/overlay" ]; then
+        baseDir="/fs/project/data/BcoreOS/os/overlay"
+    fi
     # --------------------------------------------------------------------------
     # 🌟 标准 /etc/os-release (纯 Shell 内置流式精确抓取)
     # --------------------------------------------------------------------------
-    if [ -s /etc/os-release ]; then
+    if [ -s $baseDir/etc/os-release ]; then
         while read -r line || [ -n "$line" ]; do
             # 1. 精准截取等号右边的 ID
             if [[ "$line" =~ ^ID= ]]; then
@@ -402,7 +444,7 @@ get_output_name(){
                 version="${version//[\"\']/}"
                 version="${version// /}"
             fi
-        done < /etc/os-release
+        done < $baseDir/etc/os-release
 
         # 针对红帽系及衍生商业系统进行血统规范化
         if [ "$distro" = "rhel" ] || [ "$distro" = "ol" ]; then
@@ -412,8 +454,8 @@ get_output_name(){
     # --------------------------------------------------------------------------
     # 🧱 旧红帽系 / 商业特殊系统的“历史古董通道” (CentOS 5/6/7)
     # --------------------------------------------------------------------------
-    elif [ -s /etc/redhat-release ]; then
-        read -r line < /etc/redhat-release
+    elif [ -s $baseDir/etc/redhat-release ]; then
+        read -r line < $baseDir/etc/redhat-release
         line="${line,,}"  # 内存级转换为纯小写
         
         if [[ "$line" == *"centos"* ]]; then
@@ -433,9 +475,9 @@ get_output_name(){
     # --------------------------------------------------------------------------
     # 📡 老 Debian 系 / 纯净野生社区版遗留机
     # --------------------------------------------------------------------------
-    elif [ -s /etc/debian_version ]; then
+    elif [ -s $baseDir/etc/debian_version ]; then
         distro="debian"
-        read -r version < /etc/debian_version
+        read -r version < $baseDir/etc/debian_version
         version="${version// /}"
     fi
 
@@ -658,6 +700,10 @@ kernelPath_get
 prepare_aos
 # 设置BcoreOS标记
 set_BcoreOSTag
+if [ ! -e "$kernel_path" ];then
+# 设置BcoreOS源
+set_BcoreOS_src
+fi
 # 设置输出名字
 set_output_name
 outputAOS="$aosDir/$outputName-${aosVersion}_AOS.img.gz"
@@ -681,12 +727,15 @@ echo -n "Configuring system... "
     done
 ) &
 TIMER_PID=$!
-# 准备打包工具
-prepare_ptool
-# 在所有initrd中插入脚本重启完成系统打包,生成升级包和安装包
-patch_initrds
-# 删除
-rm -rf "$aosDir/ptool"
+if [ -e "$kernel_path" ];then
+    BcoreOS_src="/"
+    # 准备打包工具
+    prepare_ptool
+    # 在所有initrd中插入脚本重启完成系统打包,生成升级包和安装包
+    patch_initrds
+    # 删除打包工具
+    rm -rf "$aosDir/ptool"
+fi
 kill "$TIMER_PID" 2>/dev/null
 wait "$TIMER_PID" 2>/dev/null
 echo -e "\rConfiguring system... done."
@@ -695,14 +744,16 @@ cat > "$aosDir/config" <<EOF
 [config]
 aosImg=$aosImg
 BcoreOSTag=$BcoreOSTag
+BcoreOS_src=$BcoreOS_src
 outputName=$outputName
 aosVersion=$aosVersion
 EOF
 sync
 echo "Config is:
-    aosImg    : $aosImg
-    BcoreOSTag: $BcoreOSTag
-    outputName: $outputName-$aosVersion
+    aosImg     : $aosImg
+    BcoreOSTag : $BcoreOSTag
+    BcoreOS_src: $BcoreOS_src
+    outputName : $outputName-$aosVersion
 "
 echo "System will reboot to build BcoreOS. After the reboot is complete, the following files will be generated:"
 echo "  - Pre-installation service package: $outputAOS"
