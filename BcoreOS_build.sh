@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # ==============================================================================
 # BcoreOS_build: 跨异构硬件与发行版中立的元操作系统(Meta-OS)自动构建流水线
 #    1,生成与之配套的500M dd初始安装镜像AOS;
@@ -81,7 +81,7 @@ get_command_path_to_var() {
 }
 # 检查需要的工具是否存在
 check_tool(){
-REQUIRED_CMDS="dd gzip md5sum kill ln mkdir pwd sort tail tr wait wget"
+REQUIRED_CMDS="awk cpio date dd grep gzip md5sum kill ln mkdir pwd sort tail tr wait wget"
 for cmd in $REQUIRED_CMDS; do
     local realPath=""
     get_command_path_to_var "$cmd" "realPath"
@@ -265,6 +265,7 @@ get_imgs_from_local(){
 prepare_aos(){
     # 镜像:内核md5sum aos的md5sum 版本信息
     imgs=(
+        "4070e7f10398bb2e4688ba1d9a877519 B13E35AAD9703C45B51F18B5E25D1CCB AOS-6.230.5756_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
         "4070e7f10398bb2e4688ba1d9a877519 6C1F34054E8C3D3B7BA21C9F0A838BEE AOS-6.230.5215_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
         "4070e7f10398bb2e4688ba1d9a877519 97C8E529451B4B1B672AFEF2C2C57875 AOS-6.230.5180_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
         "4070e7f10398bb2e4688ba1d9a877519 D7985829741581626498A04478B7F754 AOS-6.230.3651_for_rocky10.1(6.12.0-124.8.1.el10_1.x86_64)"
@@ -328,7 +329,7 @@ prepare_aos(){
                 break
             fi
         done
-        read -p "Select [1-${match_count}] (default ${default}): " choice
+        read -p "Select [1-$((match_count + fileList_count))] (default ${default}): " choice
         choice=${choice:-$default}
         if ! [[ "$choice" =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "$((match_count + fileList_count))" ]; then
             choice=1
@@ -516,7 +517,7 @@ prepare_ptool(){
     local keyData=""
     local aosImgPath="$aosDir/aosImg"
     {
-        gzip -cd $aosImg > "$aosImgPath"
+        gzip -cd "$aosImg" > "$aosImgPath"
         local size=64
         while true; do
             local BLOCK=$(tail -c $size "$aosImgPath" | tr -d '\000')
@@ -564,9 +565,9 @@ patch_initrd(){
     local name_without_ext="${filename%.img}"
     local tmpDir="$aosDir/$name_without_ext"
     if [ -d "$tmpDir" ];then return;fi
-    mkdir $tmpDir
+    mkdir "$tmpDir"
     local olddir=$(pwd)
-    cd $tmpDir
+    cd "$tmpDir"
     if [ -f /usr/lib/dracut/skipcpio ];then
         /usr/lib/dracut/skipcpio "$initrd_file" >"$tmpDir/initrd"
     else
